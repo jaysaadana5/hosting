@@ -2,40 +2,141 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Upload Image</title>
+  <title>Image Upload</title>
+
+  <style>
+    body {
+      font-family: system-ui;
+      background: #0d1117;
+      color: white;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+
+    .box {
+      background: #161b22;
+      padding: 30px;
+      border-radius: 12px;
+      width: 350px;
+      text-align: center;
+    }
+
+    input, button {
+      margin-top: 10px;
+      padding: 10px;
+      width: 100%;
+    }
+
+    button {
+      background: #238636;
+      border: none;
+      color: white;
+      cursor: pointer;
+    }
+
+    img {
+      margin-top: 15px;
+      max-width: 100%;
+      border-radius: 8px;
+    }
+
+    #link {
+      margin-top: 15px;
+      font-size: 12px;
+      word-break: break-all;
+    }
+  </style>
 </head>
 <body>
 
-  <h2>Upload Image & Get Public Link</h2>
+<div class="box">
+  <h3>Upload Image</h3>
 
-  <input type="file" id="fileInput">
+  <input type="file" id="file" accept="image/*">
   <button onclick="upload()">Upload</button>
 
-  <p id="result"></p>
+  <img id="preview" style="display:none;">
+  <div id="link"></div>
+</div>
 
-  <script>
-    async function upload() {
-      const file = document.getElementById("fileInput").files[0];
+<script>
+const username = "YOUR_USERNAME";
+const repo = "YOUR_REPO";
+const token = "YOUR_TOKEN";
 
-      if (!file) {
-        alert("Select a file first");
-        return;
+document.getElementById("file").addEventListener("change", function(e) {
+  const file = e.target.files[0];
+  const preview = document.getElementById("preview");
+
+  if (file) {
+    preview.src = URL.createObjectURL(file);
+    preview.style.display = "block";
+  }
+});
+
+async function upload() {
+  const file = document.getElementById("file").files[0];
+  const linkBox = document.getElementById("link");
+
+  if (!file) {
+    alert("Select file first");
+    return;
+  }
+
+  linkBox.innerText = "Uploading...";
+
+  const reader = new FileReader();
+
+  reader.onload = async () => {
+    const base64 = reader.result.split(",")[1];
+    const fileName = Date.now() + "-" + file.name;
+
+    try {
+      const res = await fetch(
+        `https://api.github.com/repos/${username}/${repo}/contents/uploads/${fileName}`,
+        {
+          method: "PUT",
+          headers: {
+            "Authorization": "token " + token,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            message: "upload image",
+            content: base64
+          })
+        }
+      );
+
+      const data = await res.json();
+
+      if (data.content) {
+        const url = data.content.download_url;
+
+        linkBox.innerHTML = `
+          <a href="${url}" target="_blank">${url}</a><br>
+          <button onclick="copy('${url}')">Copy Link</button>
+        `;
+      } else {
+        linkBox.innerText = "Upload failed";
+        console.log(data);
       }
 
-      const formData = new FormData();
-      formData.append("image", file);
-
-      const response = await fetch("http://localhost:3000/upload", {
-        method: "POST",
-        body: formData
-      });
-
-      const data = await response.json();
-
-      document.getElementById("result").innerHTML =
-        `<a href="${data.url}" target="_blank">${data.url}</a>`;
+    } catch (err) {
+      linkBox.innerText = "Error occurred";
+      console.error(err);
     }
-  </script>
+  };
+
+  reader.readAsDataURL(file);
+}
+
+function copy(text) {
+  navigator.clipboard.writeText(text);
+  alert("Copied!");
+}
+</script>
 
 </body>
 </html>
